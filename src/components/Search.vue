@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { planTrip } from '../services/otp.service';
+import { geoloc } from '../services/geolocalisation.service';
+
+
+interface ResponsePlan {
+    itineraries: Array<{
+        duration: number;
+        legs: Array<{
+            mode: string;
+            distance: number;
+            startTime: number;
+            endTime: number;
+            from: {
+                name: string;
+            };
+            to: {
+                name: string;
+            };
+            route: any; // Adjust type as needed
+        }>;
+    }>;
+}
+
+
+interface ResponseTrip {
+    data : {
+        plan: ResponsePlan;
+    }
+}
+
+const props = defineProps({
+    start: String, 
+    end: String,
+    planning: Object as () => ResponseTrip | null
+})
+const emit = defineEmits(['update:start', 'update:end', 'update:planning'])
+
+const localStart = ref(props.start)
+const localEnd = ref(props.end)
+const planning = ref(props.planning)
+
+const onSearch = async () => {
+    emit('update:start', localStart.value);
+    emit('update:end', localEnd.value);
+    // convertion des adresses en coordonnées longitude et latitude
+    let [cordStartx, cordStarty] = await geoloc(localStart?.value ?? "")
+    let [cordEndx, cordEndy] = await geoloc(localEnd?.value ?? "")
+
+    let result : ResponseTrip = await planTrip({lon : cordStartx , lat : cordStarty}, {lon : cordEndx, lat : cordEndy}, ["WALK"])
+
+    planning.value = result;
+    emit('update:planning', result);
+    return planning
+}
+
+
+</script>
+<template>
+    <form @submit.prevent="onSearch" action="" class="mx-auto flex flex-col w-1/3 gap-4 bg-black rounded-lg p-4">
+        <div class="flex flex-col gap-3">
+            <input class="bg-surface-container-low p-2" type="text" v-model="localStart" placeholder="Localisation">
+            <input class="bg-surface-container-low p-2" type="text" v-model="localEnd" placeholder="Destination">
+        </div>
+        <button type="submit" class="bg-primary text-on-primary rounded-lg p-2">Rechercher</button>
+    </form>
+    <p class="text-red">temps en s : {{ planning?.data?.plan?.itineraries?.[0]?.duration }}</p>
+    <p class="text-red">distance en m : {{ planning?.data?.plan?.itineraries?.[0]?.legs?.[0]?.distance }}</p>
+
+</template>
+
+
